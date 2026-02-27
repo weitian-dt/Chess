@@ -1,5 +1,6 @@
 /* ============================================
-   巫师棋 — Harry Potter 3D Magical Theme
+   巫师棋 — 3D Wizard Chess Board
+   Matching the photorealistic UX mock
    ============================================ */
 
 *,
@@ -11,32 +12,25 @@
 }
 
 :root {
-  --bg-dark: #0a0a1a;
-  --bg-card: rgba(20, 15, 40, 0.85);
-  --bg-board-light: #c4a86b;
-  --bg-board-dark: #5c3a1e;
+  --bg-dark: #1a1209;
+  --bg-card: rgba(20, 15, 10, 0.9);
   --gold: #d4a843;
   --gold-bright: #ffd700;
-  --gold-dim: #b8860b;
-  --purple: #7b2d8e;
-  --purple-light: #a855c7;
-  --purple-dark: #4a1259;
+  --gold-dim: #8b6914;
+  --wood-light: #b89a6a;
+  --wood-dark: #2a1d0e;
+  --square-light: #c4a86b;
+  --square-dark: #1a1008;
   --red: #c0392b;
   --red-glow: #e74c3c;
-  --green: #27ae60;
-  --parchment: #f4e4c1;
   --text-primary: #f0e6d3;
   --text-secondary: #a89b8c;
   --text-dim: #6b5e50;
-
-  --board-size: min(520px, 80vw);
+  --board-size: min(560px, 82vw);
   --square-size: calc(var(--board-size) / 8);
-
   --font-title: 'MedievalSharp', cursive;
   --font-body: 'Lora', serif;
-
   --transition-fast: 0.2s ease;
-  --transition-med: 0.4s ease;
 }
 
 html,
@@ -48,21 +42,56 @@ body {
   overflow-x: hidden;
 }
 
+/* === Full-screen atmospheric background === */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: url('/img/bg.png') center/cover no-repeat;
+  filter: brightness(0.35) blur(2px);
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 40%, rgba(212, 168, 67, 0.08), transparent 70%);
+  z-index: 0;
+  pointer-events: none;
+}
+
 #bg-particles {
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  z-index: 0;
+  z-index: 1;
   pointer-events: none;
 }
 
-/* --- Screens --- */
+#weapon-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 50;
+  pointer-events: none;
+}
+
+/* === Screens === */
 .screen {
   display: none;
   position: relative;
-  z-index: 1;
+  z-index: 2;
   min-height: 100vh;
 }
 
@@ -73,21 +102,21 @@ body {
 }
 
 /* ===========================
-   LOBBY SCREEN
+   LOBBY
    =========================== */
 .lobby-container {
   text-align: center;
-  max-width: 500px;
+  max-width: 480px;
   width: 90%;
   padding: 40px 30px;
   background: var(--bg-card);
-  border-radius: 20px;
+  border-radius: 16px;
   border: 2px solid var(--gold-dim);
   box-shadow:
-    0 0 40px rgba(212, 168, 67, 0.15),
-    0 0 80px rgba(75, 0, 130, 0.1),
+    0 0 40px rgba(212, 168, 67, 0.12),
+    0 0 80px rgba(10, 5, 0, 0.4),
     inset 0 0 40px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
 }
 
 .title-section {
@@ -116,7 +145,7 @@ body {
   font-family: var(--font-title);
   font-size: 3rem;
   color: var(--gold);
-  text-shadow: 0 0 10px rgba(212, 168, 67, 0.5), 0 0 30px rgba(212, 168, 67, 0.3);
+  text-shadow: 0 0 10px rgba(212, 168, 67, 0.5), 0 2px 4px rgba(0, 0, 0, 0.5);
   letter-spacing: 2px;
   margin: 10px 0 5px;
 }
@@ -127,7 +156,6 @@ body {
   font-size: 1rem;
 }
 
-/* --- Buttons --- */
 .lobby-buttons {
   display: flex;
   gap: 16px;
@@ -178,7 +206,7 @@ body {
 }
 
 .btn-purple {
-  background: linear-gradient(135deg, var(--purple), var(--purple-dark));
+  background: linear-gradient(135deg, #7b2d8e, #4a1259);
   color: var(--text-primary);
   box-shadow: 0 4px 15px rgba(123, 45, 142, 0.3);
 }
@@ -218,7 +246,6 @@ body {
   font-size: 1.3rem;
 }
 
-/* --- Timer Select --- */
 .timer-select {
   margin-bottom: 20px;
 }
@@ -253,7 +280,6 @@ body {
   background: rgba(212, 168, 67, 0.1);
 }
 
-/* --- Panels --- */
 .panel {
   margin-top: 20px;
   padding: 20px;
@@ -302,12 +328,10 @@ body {
   border-radius: 10px;
   color: var(--gold-bright);
   outline: none;
-  transition: border-color var(--transition-fast);
   text-transform: uppercase;
-  margin-bottom: 15px;
+  margin: 0 auto 15px;
   display: block;
-  margin-left: auto;
-  margin-right: auto;
+  transition: border-color var(--transition-fast);
 }
 
 .code-input:focus {
@@ -359,40 +383,41 @@ body {
 .game-layout {
   display: flex;
   gap: 20px;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   max-width: 1100px;
   width: 100%;
 }
 
-/* --- Sidebars --- */
+/* === Sidebars === */
 .sidebar {
-  width: 200px;
+  width: 180px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .player-card {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px;
-  background: var(--bg-card);
-  border-radius: 12px;
-  border: 1px solid var(--text-dim);
+  padding: 10px;
+  background: rgba(10, 8, 4, 0.85);
+  border-radius: 10px;
+  border: 1px solid rgba(212, 168, 67, 0.2);
   transition: border-color var(--transition-fast);
+  backdrop-filter: blur(6px);
 }
 
 .player-card.active-turn {
   border-color: var(--gold);
-  box-shadow: 0 0 15px rgba(212, 168, 67, 0.2);
+  box-shadow: 0 0 12px rgba(212, 168, 67, 0.2);
 }
 
 .player-avatar {
-  font-size: 2rem;
-  width: 45px;
-  height: 45px;
+  font-size: 1.8rem;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -402,16 +427,15 @@ body {
 
 .player-name {
   font-family: var(--font-title);
-  font-size: 1rem;
+  font-size: 0.9rem;
   color: var(--gold);
 }
 
 .player-timer {
   font-family: 'Courier New', monospace;
-  font-size: 1.4rem;
+  font-size: 1.3rem;
   font-weight: bold;
   color: var(--text-primary);
-  transition: color var(--transition-fast);
 }
 
 .player-timer.low-time {
@@ -435,63 +459,64 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 8px;
-  min-height: 40px;
+  padding: 6px;
+  min-height: 32px;
   background: rgba(0, 0, 0, 0.2);
-  border-radius: 8px;
-  font-size: 1.2rem;
+  border-radius: 6px;
+  font-size: 1rem;
 }
 
 .game-info-box {
-  background: var(--bg-card);
-  border-radius: 12px;
-  padding: 12px;
+  background: rgba(10, 8, 4, 0.85);
+  border-radius: 10px;
+  padding: 10px;
   text-align: center;
-  border: 1px solid var(--text-dim);
+  border: 1px solid rgba(212, 168, 67, 0.15);
+  backdrop-filter: blur(6px);
 }
 
 .game-status {
   font-family: var(--font-title);
   color: var(--gold);
-  font-size: 1rem;
-  margin-bottom: 5px;
+  font-size: 0.95rem;
+  margin-bottom: 3px;
 }
 
 .game-code-small {
   font-family: 'Courier New', monospace;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--text-dim);
 }
 
-/* --- Move History --- */
 .move-history-box {
-  background: var(--bg-card);
-  border-radius: 12px;
-  padding: 12px;
-  border: 1px solid var(--text-dim);
+  background: rgba(10, 8, 4, 0.85);
+  border-radius: 10px;
+  padding: 10px;
+  border: 1px solid rgba(212, 168, 67, 0.15);
   flex: 1;
-  min-height: 150px;
-  max-height: 250px;
+  min-height: 120px;
+  max-height: 200px;
   display: flex;
   flex-direction: column;
+  backdrop-filter: blur(6px);
 }
 
 .move-history-box h3 {
   font-family: var(--font-title);
   color: var(--gold);
-  font-size: 0.95rem;
-  margin-bottom: 8px;
+  font-size: 0.85rem;
+  margin-bottom: 6px;
 }
 
 .move-history {
   overflow-y: auto;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
   flex: 1;
 }
 
 .move-history::-webkit-scrollbar {
-  width: 4px;
+  width: 3px;
 }
 
 .move-history::-webkit-scrollbar-thumb {
@@ -501,9 +526,9 @@ body {
 
 .move-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   padding: 2px 4px;
-  border-radius: 4px;
+  border-radius: 3px;
 }
 
 .move-row:hover {
@@ -512,54 +537,134 @@ body {
 
 .move-number {
   color: var(--text-dim);
-  min-width: 24px;
+  min-width: 20px;
 }
 
 .move-white,
 .move-black {
-  min-width: 50px;
+  min-width: 40px;
 }
 
 /* ===========================
-   3D CHESS BOARD
+   3D BOARD — Realistic Wood
    =========================== */
 .board-wrapper {
   position: relative;
   width: var(--board-size);
   flex-shrink: 0;
-  /* 3D perspective container */
-  perspective: 900px;
+  perspective: 1000px;
 }
 
 #animation-canvas {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+  top: -20px;
+  left: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 160px);
   z-index: 10;
   pointer-events: none;
 }
 
 .board-3d-container {
-  width: var(--board-size);
+  width: 100%;
   transform-style: preserve-3d;
-  transform: rotateX(35deg) rotateZ(0deg);
+  transform: rotateX(28deg);
   transition: transform 0.6s ease;
   position: relative;
 }
 
-/* Shadow under the 3D board */
-.board-3d-container::after {
+/* Thick wooden border / frame around the board */
+.board-frame {
+  position: relative;
+  padding: 28px;
+  background:
+    linear-gradient(135deg, #5a3f1f 0%, #3a2510 30%, #5a3f1f 50%, #2a1808 80%, #4a3015 100%);
+  border-radius: 6px;
+  box-shadow:
+    0 10px 0 0 #2a1808,
+    0 14px 0 0 #1a1005,
+    0 18px 0 0 #0a0802,
+    0 18px 40px 10px rgba(0, 0, 0, 0.6),
+    inset 0 0 15px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 215, 0, 0.1);
+  border: 2px solid rgba(212, 168, 67, 0.3);
+}
+
+/* Gold trim line */
+.board-frame::before {
   content: '';
   position: absolute;
-  bottom: -30px;
-  left: 10%;
-  width: 80%;
-  height: 30px;
-  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.5), transparent);
-  filter: blur(10px);
-  z-index: -1;
+  top: 22px;
+  left: 22px;
+  right: 22px;
+  bottom: 22px;
+  border: 1px solid rgba(212, 168, 67, 0.4);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Coordinate labels */
+.coords-bottom,
+.coords-left,
+.coords-right,
+.coords-top {
+  position: absolute;
+  display: flex;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.coords-bottom {
+  bottom: 5px;
+  left: 28px;
+  right: 28px;
+  justify-content: space-around;
+}
+
+.coords-top {
+  top: 5px;
+  left: 28px;
+  right: 28px;
+  justify-content: space-around;
+}
+
+.coords-left {
+  left: 5px;
+  top: 28px;
+  bottom: 28px;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  width: 18px;
+}
+
+.coords-right {
+  right: 5px;
+  top: 28px;
+  bottom: 28px;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: center;
+  width: 18px;
+}
+
+.coord-label {
+  font-family: var(--font-title);
+  font-size: 0.75rem;
+  color: var(--gold);
+  text-shadow: 0 0 6px rgba(212, 168, 67, 0.5);
+  width: calc(var(--board-size) / 8);
+  text-align: center;
+  line-height: 1;
+}
+
+.coords-left .coord-label,
+.coords-right .coord-label {
+  width: auto;
+  height: calc(var(--board-size) / 8);
+  display: flex;
+  align-items: center;
 }
 
 .chess-board {
@@ -568,37 +673,48 @@ body {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
-  border-radius: 4px;
   overflow: hidden;
-  border: 4px solid var(--gold-dim);
-  transform-style: preserve-3d;
-  /* Thick board edge effect */
-  box-shadow:
-    0 8px 0 0 #3a2210,
-    0 12px 0 0 #2a1808,
-    0 16px 0 0 #1a1005,
-    0 16px 30px 5px rgba(0, 0, 0, 0.5),
-    inset 0 0 3px rgba(0, 0, 0, 0.5);
+  position: relative;
+  z-index: 2;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.5);
 }
 
+/* === Squares === */
 .square {
   width: 100%;
   height: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
   position: relative;
   cursor: pointer;
   transition: background-color var(--transition-fast), box-shadow 0.2s;
   user-select: none;
+  overflow: hidden;
 }
 
 .square.light {
-  background: linear-gradient(135deg, #d4b87a, #c4a86b);
+  background:
+    linear-gradient(145deg, #d4b87a, #bfa56a 40%, #c4a86b 60%, #b89a5e);
 }
 
 .square.dark {
-  background: linear-gradient(135deg, #6d4422, #5c3a1e);
+  background:
+    linear-gradient(145deg, #1a1208, #0d0a04 40%, #161008 60%, #1a1309);
+}
+
+/* Rune symbols on dark squares */
+.square.dark .rune {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--square-size) * 0.45);
+  color: rgba(212, 168, 67, 0.15);
+  pointer-events: none;
+  text-shadow: 0 0 8px rgba(212, 168, 67, 0.1);
+  z-index: 0;
+  font-family: serif;
 }
 
 .square:hover {
@@ -606,19 +722,22 @@ body {
 }
 
 .square.selected {
-  background: rgba(212, 168, 67, 0.7) !important;
-  box-shadow: inset 0 0 20px rgba(255, 215, 0, 0.5);
+  background: rgba(212, 168, 67, 0.5) !important;
+  box-shadow: inset 0 0 20px rgba(255, 215, 0, 0.4);
 }
 
 .square.legal-move::after {
   content: '';
   position: absolute;
-  width: 28%;
-  height: 28%;
-  background: radial-gradient(circle, rgba(212, 168, 67, 0.8), rgba(212, 168, 67, 0.2));
+  width: 26%;
+  height: 26%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(212, 168, 67, 0.8), rgba(212, 168, 67, 0.15));
   border-radius: 50%;
   animation: glow-dot 2s ease-in-out infinite;
-  z-index: 2;
+  z-index: 3;
 }
 
 .square.legal-capture {
@@ -628,29 +747,32 @@ body {
 .square.legal-capture::after {
   content: '';
   position: absolute;
-  width: 80%;
-  height: 80%;
-  border: 3px solid rgba(231, 76, 60, 0.5);
+  width: 78%;
+  height: 78%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border: 3px solid rgba(231, 76, 60, 0.45);
   border-radius: 50%;
-  z-index: 2;
+  z-index: 3;
 }
 
 @keyframes glow-dot {
 
   0%,
   100% {
-    transform: scale(1);
+    transform: translate(-50%, -50%) scale(1);
     opacity: 0.7;
   }
 
   50% {
-    transform: scale(1.3);
+    transform: translate(-50%, -50%) scale(1.3);
     opacity: 1;
   }
 }
 
 .square.last-move {
-  background: rgba(168, 85, 199, 0.4) !important;
+  background: rgba(168, 85, 199, 0.3) !important;
 }
 
 .square.check {
@@ -670,30 +792,84 @@ body {
   }
 }
 
-/* --- 3D Piece --- */
+/* === 3D Figurine Pieces (Image-Based) === */
 .piece {
-  font-size: calc(var(--square-size) * 0.72);
-  line-height: 1;
-  z-index: 5;
-  transition: transform 0.15s ease;
-  cursor: grab;
   position: relative;
-  /* 3D pop out effect: pieces stand upright on the board */
-  transform: rotateX(-35deg) translateZ(8px);
-  transform-style: preserve-3d;
-  filter: drop-shadow(1px 4px 6px rgba(0, 0, 0, 0.7));
+  z-index: 5;
+  cursor: grab;
+  width: calc(var(--square-size) * 0.85);
+  height: calc(var(--square-size) * 1.1);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  /* Counter-rotate to appear upright on 3D board */
+  transform: rotateX(-28deg) translateY(-8px);
+  transform-origin: center bottom;
+  transition: transform 0.15s ease, filter 0.2s;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7));
+  margin-bottom: -2px;
 }
 
 .piece:hover {
-  transform: rotateX(-35deg) translateZ(16px) scale(1.15);
+  transform: rotateX(-28deg) translateY(-14px) scale(1.08);
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.8));
+}
+
+/* Piece images */
+.piece[data-img="wk"] {
+  background-image: url('/img/wk.png');
+}
+
+.piece[data-img="wq"] {
+  background-image: url('/img/wq.png');
+}
+
+.piece[data-img="wr"] {
+  background-image: url('/img/wr.png');
+}
+
+.piece[data-img="wb"] {
+  background-image: url('/img/wb.png');
+}
+
+.piece[data-img="wn"] {
+  background-image: url('/img/wn.png');
+}
+
+.piece[data-img="wp"] {
+  background-image: url('/img/wp.png');
+}
+
+.piece[data-img="bk"] {
+  background-image: url('/img/bk.png');
+}
+
+.piece[data-img="bq"] {
+  background-image: url('/img/bq.png');
+}
+
+.piece[data-img="br"] {
+  background-image: url('/img/br.png');
+}
+
+.piece[data-img="bb"] {
+  background-image: url('/img/bb.png');
+}
+
+.piece[data-img="bn"] {
+  background-image: url('/img/bn.png');
+}
+
+.piece[data-img="bp"] {
+  background-image: url('/img/bp.png');
 }
 
 .piece.white-piece {
-  filter: drop-shadow(1px 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 6px rgba(255, 215, 0, 0.4));
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 5px rgba(255, 215, 0, 0.15));
 }
 
 .piece.black-piece {
-  filter: drop-shadow(1px 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 6px rgba(123, 45, 142, 0.4));
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 5px rgba(123, 45, 142, 0.15));
 }
 
 .piece.animating {
@@ -703,12 +879,18 @@ body {
   transition: none;
 }
 
-/* --- Promotion Modal --- */
+/* Remove old coordinate labels from squares */
+.square .coord-file,
+.square .coord-rank {
+  display: none;
+}
+
+/* === Promotion Modal === */
 .promotion-modal {
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%) rotateX(-35deg);
+  transform: translate(-50%, -50%);
   z-index: 30;
   background: var(--bg-card);
   border: 2px solid var(--gold);
@@ -716,6 +898,7 @@ body {
   padding: 20px;
   text-align: center;
   box-shadow: 0 0 40px rgba(212, 168, 67, 0.3);
+  backdrop-filter: blur(8px);
 }
 
 .promotion-modal h3 {
@@ -746,22 +929,22 @@ body {
   transform: scale(1.15);
 }
 
-/* --- Action Buttons --- */
+/* === Action Buttons === */
 .action-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .action-buttons .btn {
   flex: 1;
-  min-width: 80px;
+  min-width: 70px;
   justify-content: center;
-  font-size: 0.75rem;
-  padding: 6px 8px;
+  font-size: 0.7rem;
+  padding: 5px 7px;
 }
 
-/* --- Modal Overlay --- */
+/* === Modal Overlay === */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -786,6 +969,7 @@ body {
   width: 90%;
   box-shadow: 0 0 60px rgba(212, 168, 67, 0.2);
   animation: modal-enter 0.3s ease;
+  backdrop-filter: blur(10px);
 }
 
 @keyframes modal-enter {
@@ -827,49 +1011,6 @@ body {
   justify-content: center;
 }
 
-/* --- Coordinate Labels --- */
-.square .coord-file,
-.square .coord-rank {
-  position: absolute;
-  font-size: 0.55rem;
-  font-weight: 600;
-  opacity: 0.45;
-  pointer-events: none;
-}
-
-.square .coord-rank {
-  top: 2px;
-  left: 3px;
-}
-
-.square .coord-file {
-  bottom: 1px;
-  right: 3px;
-}
-
-.square.light .coord-file,
-.square.light .coord-rank {
-  color: var(--bg-board-dark);
-}
-
-.square.dark .coord-file,
-.square.dark .coord-rank {
-  color: var(--bg-board-light);
-}
-
-/* ===========================
-   WEAPON ATTACK OVERLAY
-   =========================== */
-#weapon-canvas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 50;
-  pointer-events: none;
-}
-
 /* ===========================
    RESPONSIVE
    =========================== */
@@ -901,13 +1042,13 @@ body {
 
   .player-card {
     flex: 1;
-    min-width: 150px;
+    min-width: 140px;
   }
 
   .move-history-box {
     flex: 1;
     min-width: 100%;
-    max-height: 120px;
+    max-height: 100px;
   }
 
   .action-buttons {
@@ -916,7 +1057,7 @@ body {
 
   .game-info-box {
     flex: 1;
-    min-width: 120px;
+    min-width: 110px;
   }
 }
 
@@ -939,5 +1080,21 @@ body {
 
   .btn {
     justify-content: center;
+  }
+
+  .board-frame {
+    padding: 16px;
+  }
+
+  .board-3d-container {
+    transform: rotateX(20deg);
+  }
+
+  .piece {
+    transform: rotateX(-20deg) translateY(-6px);
+  }
+
+  .piece:hover {
+    transform: rotateX(-20deg) translateY(-12px) scale(1.08);
   }
 }

@@ -89,11 +89,19 @@
         </div>
       </div>
 
-      <!-- 3D 棋盘 -->
+      <!-- 3D 棋盘 with wooden frame -->
       <div class="board-wrapper">
         <canvas id="animation-canvas"></canvas>
         <div class="board-3d-container">
-          <div id="chess-board" class="chess-board"></div>
+          <div class="board-frame">
+            <!-- Coordinate labels on the border -->
+            <div class="coords-top" id="coords-top"></div>
+            <div class="coords-bottom" id="coords-bottom"></div>
+            <div class="coords-left" id="coords-left"></div>
+            <div class="coords-right" id="coords-right"></div>
+
+            <div id="chess-board" class="chess-board"></div>
+          </div>
         </div>
         <div id="promotion-modal" class="promotion-modal" style="display:none;">
           <h3>选择升变</h3>

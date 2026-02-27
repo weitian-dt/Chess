@@ -1,321 +1,284 @@
 // =============================================
-// BOARD.JS — Chess Board Rendering & Interaction
+// BOARD.JS — 3D Wizard Chess Board
+//   Image-based figurine pieces, rune squares,
+//   wooden frame with gold coordinates
 // =============================================
 
 const Board = (() => {
     const boardEl = document.getElementById('chess-board');
-    let squares = [];
-    let orientation = 'white'; // 'white' = white at bottom
+    let myColor = 'white';
+    let interactive = false;
     let selectedSquare = null;
     let legalMoves = [];
+    let getLegalMovesFn = null;
+    let moveCallback = null;
     let lastMove = null;
     let checkSquare = null;
-    let onMoveCallback = null;
-    let onPromotionCallback = null;
-    let currentFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-    let interactive = false;
-    let myColor = 'w';
-    let pendingPromotion = null;
 
-    const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-    const RANKS = ['8', '7', '6', '5', '4', '3', '2', '1'];
+    const FILES = 'abcdefgh';
+    const RUNES = ['ᚠ', 'ᚦ', 'ᚢ', 'ᚱ', 'ᚲ', 'ᚷ', 'ᚹ', 'ᚺ', 'ᚾ', 'ᛁ', 'ᛃ', 'ᛇ', 'ᛈ', 'ᛉ', 'ᛊ', 'ᛋ', 'ᛏ', 'ᛒ', 'ᛖ', 'ᛗ', 'ᛚ', 'ᛜ', 'ᛝ', 'ᛟ', 'ᛞ', 'ᚠ', 'ᚦ', 'ᚢ', 'ᚱ', 'ᚲ', 'ᚷ', 'ᚹ'];
 
-    // Parse FEN to get board position
-    function parseFen(fen) {
-        const board = [];
+    // Image paths for piece figurines
+    const PIECE_IMG = {
+        w: { k: 'wk', q: 'wq', r: 'wr', b: 'wb', n: 'wn', p: 'wp' },
+        b: { k: 'bk', q: 'bq', r: 'br', b: 'bb', n: 'bn', p: 'bp' }
+    };
+
+    function init(color) {
+        myColor = color;
+        buildBoard();
+        renderCoords();
+    }
+
+    // Build coordinate labels on the wooden frame
+    function renderCoords() {
+        const coordsTop = document.getElementById('coords-top');
+        const coordsBottom = document.getElementById('coords-bottom');
+        const coordsLeft = document.getElementById('coords-left');
+        const coordsRight = document.getElementById('coords-right');
+
+        if (!coordsTop) return;
+        coordsTop.innerHTML = '';
+        coordsBottom.innerHTML = '';
+        coordsLeft.innerHTML = '';
+        coordsRight.innerHTML = '';
+
+        const files = myColor === 'white' ? 'ABCDEFGH' : 'HGFEDCBA';
+        const ranks = myColor === 'white' ? '87654321' : '12345678';
+
+        for (const f of files) {
+            const topL = document.createElement('span');
+            topL.className = 'coord-label';
+            topL.textContent = f;
+            coordsTop.appendChild(topL);
+
+            const botL = document.createElement('span');
+            botL.className = 'coord-label';
+            botL.textContent = f;
+            coordsBottom.appendChild(botL);
+        }
+
+        for (const r of ranks) {
+            const leftL = document.createElement('span');
+            leftL.className = 'coord-label';
+            leftL.textContent = r;
+            coordsLeft.appendChild(leftL);
+
+            const rightL = document.createElement('span');
+            rightL.className = 'coord-label';
+            rightL.textContent = r;
+            coordsRight.appendChild(rightL);
+        }
+    }
+
+    function buildBoard() {
+        boardEl.innerHTML = '';
+        let runeIdx = 0;
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const sq = document.createElement('div');
+                const isLight = (r + c) % 2 === 0;
+                sq.className = `square ${isLight ? 'light' : 'dark'}`;
+
+                let row, col;
+                if (myColor === 'white') { row = r; col = c; }
+                else { row = 7 - r; col = 7 - c; }
+
+                const sqName = FILES[col] + (8 - row);
+                sq.dataset.square = sqName;
+
+                // Add rune to dark squares
+                if (!isLight) {
+                    const runeSpan = document.createElement('span');
+                    runeSpan.className = 'rune';
+                    runeSpan.textContent = RUNES[runeIdx % RUNES.length];
+                    sq.appendChild(runeSpan);
+                    runeIdx++;
+                }
+
+                sq.addEventListener('click', () => handleSquareClick(sqName));
+                boardEl.appendChild(sq);
+            }
+        }
+    }
+
+    function render(fen) {
         const rows = fen.split(' ')[0].split('/');
-        for (const row of rows) {
-            const boardRow = [];
-            for (const ch of row) {
+        // Clear all pieces
+        boardEl.querySelectorAll('.piece').forEach(p => p.remove());
+
+        for (let r = 0; r < 8; r++) {
+            let col = 0;
+            for (const ch of rows[r]) {
                 if (ch >= '1' && ch <= '8') {
-                    for (let i = 0; i < parseInt(ch); i++) boardRow.push(null);
+                    col += parseInt(ch);
                 } else {
                     const color = ch === ch.toUpperCase() ? 'w' : 'b';
                     const type = ch.toLowerCase();
-                    boardRow.push({ color, type });
-                }
-            }
-            board.push(boardRow);
-        }
-        return board;
-    }
-
-    function getTurn(fen) {
-        const parts = fen.split(' ');
-        return parts.length > 1 ? parts[1] : 'w';
-    }
-
-    // Convert board row/col to algebraic notation
-    function toAlgebraic(col, row) {
-        const fileIdx = orientation === 'white' ? col : 7 - col;
-        const rankIdx = orientation === 'white' ? row : 7 - row;
-        return FILES[fileIdx] + RANKS[rankIdx];
-    }
-
-    // Convert algebraic to board row/col
-    function fromAlgebraic(sq) {
-        const fileIdx = FILES.indexOf(sq[0]);
-        const rankIdx = RANKS.indexOf(sq[1]);
-        const col = orientation === 'white' ? fileIdx : 7 - fileIdx;
-        const row = orientation === 'white' ? rankIdx : 7 - rankIdx;
-        return { col, row };
-    }
-
-    // Create the board DOM
-    function createBoard() {
-        boardEl.innerHTML = '';
-        squares = [];
-
-        for (let row = 0; row < 8; row++) {
-            squares[row] = [];
-            for (let col = 0; col < 8; col++) {
-                const sq = document.createElement('div');
-                const isLight = (row + col) % 2 === 0;
-                sq.className = `square ${isLight ? 'light' : 'dark'}`;
-                sq.dataset.row = row;
-                sq.dataset.col = col;
-
-                // Coordinate labels
-                const fileIdx = orientation === 'white' ? col : 7 - col;
-                const rankIdx = orientation === 'white' ? row : 7 - row;
-
-                if (col === 0) {
-                    const rankLabel = document.createElement('span');
-                    rankLabel.className = 'coord-rank';
-                    rankLabel.textContent = RANKS[rankIdx];
-                    sq.appendChild(rankLabel);
-                }
-                if (row === 7) {
-                    const fileLabel = document.createElement('span');
-                    fileLabel.className = 'coord-file';
-                    fileLabel.textContent = FILES[fileIdx];
-                    sq.appendChild(fileLabel);
-                }
-
-                sq.addEventListener('click', () => handleSquareClick(row, col));
-
-                boardEl.appendChild(sq);
-                squares[row][col] = sq;
-            }
-        }
-    }
-
-    // Render pieces from FEN
-    function renderPieces(fen) {
-        currentFen = fen || currentFen;
-        const board = parseFen(currentFen);
-
-        for (let row = 0; row < 8; row++) {
-            for (let col = 0; col < 8; col++) {
-                const sq = squares[row][col];
-                // Remove old piece
-                const oldPiece = sq.querySelector('.piece');
-                if (oldPiece) oldPiece.remove();
-
-                // Board array index accounting for orientation
-                const boardRow = orientation === 'white' ? row : 7 - row;
-                const boardCol = orientation === 'white' ? col : 7 - col;
-                const piece = board[boardRow] ? board[boardRow][boardCol] : null;
-
-                if (piece) {
-                    const el = Pieces.createElement(piece);
-                    sq.appendChild(el);
+                    const sqName = FILES[col] + (8 - r);
+                    const sq = boardEl.querySelector(`[data-square="${sqName}"]`);
+                    if (sq) {
+                        const piece = document.createElement('div');
+                        piece.className = `piece ${color === 'w' ? 'white-piece' : 'black-piece'}`;
+                        piece.dataset.color = color;
+                        piece.dataset.type = type;
+                        piece.dataset.img = PIECE_IMG[color][type];
+                        sq.appendChild(piece);
+                    }
+                    col++;
                 }
             }
         }
 
-        updateHighlights();
+        // Reapply highlights
+        if (lastMove) setLastMove(lastMove);
+        if (checkSquare) setCheck(checkSquare);
     }
 
-    // Update highlights (last move, check, selection)
-    function updateHighlights() {
-        // Clear all highlights
-        for (let r = 0; r < 8; r++) {
-            for (let c = 0; c < 8; c++) {
-                squares[r][c].classList.remove('selected', 'legal-move', 'legal-capture', 'last-move', 'check');
-            }
-        }
-
-        // Last move
-        if (lastMove) {
-            const from = fromAlgebraic(lastMove.from);
-            const to = fromAlgebraic(lastMove.to);
-            squares[from.row][from.col].classList.add('last-move');
-            squares[to.row][to.col].classList.add('last-move');
-        }
-
-        // Check
-        if (checkSquare) {
-            const pos = fromAlgebraic(checkSquare);
-            squares[pos.row][pos.col].classList.add('check');
-        }
-
-        // Selection and legal moves
-        if (selectedSquare) {
-            squares[selectedSquare.row][selectedSquare.col].classList.add('selected');
-            for (const move of legalMoves) {
-                const to = fromAlgebraic(move.to);
-                if (move.captured) {
-                    squares[to.row][to.col].classList.add('legal-capture');
-                } else {
-                    squares[to.row][to.col].classList.add('legal-move');
-                }
-            }
-        }
-    }
-
-    function handleSquareClick(row, col) {
+    function handleSquareClick(sqName) {
         if (!interactive) return;
 
-        const turn = getTurn(currentFen);
-        if (turn !== myColor) return;
+        const sq = boardEl.querySelector(`[data-square="${sqName}"]`);
+        const piece = sq ? sq.querySelector('.piece') : null;
+        const myColorChar = myColor === 'white' ? 'w' : 'b';
 
-        const clickedAlgebraic = toAlgebraic(col, row);
-
-        // If a square is selected, check if this click is a move
+        // If a piece is already selected
         if (selectedSquare) {
-            const targetMove = legalMoves.find(m => m.to === clickedAlgebraic);
-            if (targetMove) {
-                // Check if promotion
-                if (targetMove.promotion) {
-                    pendingPromotion = { from: toAlgebraic(selectedSquare.col, selectedSquare.row), to: clickedAlgebraic };
-                    showPromotionModal();
-                    clearSelection();
-                    return;
-                }
-                // Make the move
-                if (onMoveCallback) {
-                    onMoveCallback({
-                        from: toAlgebraic(selectedSquare.col, selectedSquare.row),
-                        to: clickedAlgebraic
-                    });
-                }
+            // Check if clicking same square → deselect
+            if (sqName === selectedSquare) {
                 clearSelection();
                 return;
             }
+
+            // Check if this is a legal move target
+            const move = legalMoves.find(m => m.to === sqName);
+            if (move) {
+                clearSelection();
+                // Check for promotion
+                if (move.promotion) {
+                    showPromotionModal(selectedSquare, sqName, myColorChar);
+                } else {
+                    if (moveCallback) moveCallback({ from: move.from, to: sqName });
+                }
+                return;
+            }
+
+            // If clicking own piece, reselect
+            if (piece && piece.dataset.color === myColorChar) {
+                clearSelection();
+                selectSquare(sqName);
+                return;
+            }
+
+            clearSelection();
+            return;
         }
 
-        // Select a piece
-        const board = parseFen(currentFen);
-        const boardRow = orientation === 'white' ? row : 7 - row;
-        const boardCol = orientation === 'white' ? col : 7 - col;
-        const piece = board[boardRow] ? board[boardRow][boardCol] : null;
+        // No piece selected yet — select own piece
+        if (piece && piece.dataset.color === myColorChar) {
+            selectSquare(sqName);
+        }
+    }
 
-        if (piece && piece.color === myColor) {
-            SoundManager.click();
-            selectedSquare = { row, col };
-            // We need legal moves from the game controller
-            legalMoves = Board._getLegalMovesForSquare(clickedAlgebraic);
-            updateHighlights();
-        } else {
-            clearSelection();
+    function selectSquare(sqName) {
+        selectedSquare = sqName;
+        const sq = boardEl.querySelector(`[data-square="${sqName}"]`);
+        if (sq) sq.classList.add('selected');
+
+        // Get legal moves
+        if (getLegalMovesFn) {
+            legalMoves = getLegalMovesFn(sqName);
+            for (const move of legalMoves) {
+                const targetSq = boardEl.querySelector(`[data-square="${move.to}"]`);
+                if (targetSq) {
+                    const hasPiece = targetSq.querySelector('.piece');
+                    targetSq.classList.add(hasPiece || move.captured ? 'legal-capture' : 'legal-move');
+                }
+            }
         }
     }
 
     function clearSelection() {
         selectedSquare = null;
         legalMoves = [];
-        updateHighlights();
+        boardEl.querySelectorAll('.selected, .legal-move, .legal-capture').forEach(el => {
+            el.classList.remove('selected', 'legal-move', 'legal-capture');
+        });
     }
 
-    function showPromotionModal() {
+    function showPromotionModal(from, to, color) {
         const modal = document.getElementById('promotion-modal');
         const container = document.getElementById('promotion-pieces');
+        modal.style.display = 'block';
         container.innerHTML = '';
 
-        const pieces = Pieces.getPromotionPieces(myColor);
-        for (const p of pieces) {
-            const btn = document.createElement('div');
+        const promoPieces = Pieces.getPromotionPieces(color);
+        for (const p of promoPieces) {
+            const btn = document.createElement('span');
             btn.className = 'promotion-piece';
             btn.textContent = p.unicode;
             btn.title = p.name;
             btn.addEventListener('click', () => {
                 modal.style.display = 'none';
-                if (onMoveCallback && pendingPromotion) {
-                    onMoveCallback({
-                        from: pendingPromotion.from,
-                        to: pendingPromotion.to,
-                        promotion: p.type
-                    });
-                }
-                pendingPromotion = null;
+                if (moveCallback) moveCallback({ from, to, promotion: p.type });
             });
             container.appendChild(btn);
         }
-
-        modal.style.display = 'block';
     }
 
-    // Public method placeholder — will be set by Game controller
-    let _getLegalMovesFn = () => [];
-
-    return {
-        init(color) {
-            myColor = color === 'white' ? 'w' : 'b';
-            orientation = color;
-            createBoard();
-        },
-
-        render(fen) {
-            renderPieces(fen);
-        },
-
-        setInteractive(val) {
-            interactive = val;
-        },
-
-        setLastMove(move) {
+    function setLastMove(move) {
+        boardEl.querySelectorAll('.last-move').forEach(el => el.classList.remove('last-move'));
+        if (move) {
             lastMove = move;
-            updateHighlights();
-        },
+            const fromSq = boardEl.querySelector(`[data-square="${move.from}"]`);
+            const toSq = boardEl.querySelector(`[data-square="${move.to}"]`);
+            if (fromSq) fromSq.classList.add('last-move');
+            if (toSq) toSq.classList.add('last-move');
+        } else {
+            lastMove = null;
+        }
+    }
 
-        setCheck(square) {
-            checkSquare = square;
-            updateHighlights();
-        },
+    function setCheck(sqName) {
+        boardEl.querySelectorAll('.check').forEach(el => el.classList.remove('check'));
+        checkSquare = sqName;
+        const sq = boardEl.querySelector(`[data-square="${sqName}"]`);
+        if (sq) sq.classList.add('check');
+    }
 
-        clearCheck() {
-            checkSquare = null;
-            updateHighlights();
-        },
+    function clearCheck() {
+        boardEl.querySelectorAll('.check').forEach(el => el.classList.remove('check'));
+        checkSquare = null;
+    }
 
-        onMove(cb) {
-            onMoveCallback = cb;
-        },
-
-        clearSelection,
-
-        // Get board position for animation coordinates
-        getSquarePosition(algebraic) {
-            return fromAlgebraic(algebraic);
-        },
-
-        // Set the function to get legal moves (called by Game controller)
-        setLegalMovesFn(fn) {
-            _getLegalMovesFn = fn;
-        },
-
-        _getLegalMovesForSquare(sq) {
-            return _getLegalMovesFn(sq);
-        },
-
-        getOrientation() {
-            return orientation;
-        },
-
-        // Temporarily hide a piece on a square (for animation)
-        hidePiece(algebraic) {
-            const pos = fromAlgebraic(algebraic);
-            const sq = squares[pos.row][pos.col];
+    function hidePiece(sqName) {
+        const sq = boardEl.querySelector(`[data-square="${sqName}"]`);
+        if (sq) {
             const piece = sq.querySelector('.piece');
             if (piece) piece.style.visibility = 'hidden';
-        },
-
-        showPiece(algebraic) {
-            const pos = fromAlgebraic(algebraic);
-            const sq = squares[pos.row][pos.col];
-            const piece = sq.querySelector('.piece');
-            if (piece) piece.style.visibility = 'visible';
         }
+    }
+
+    function getSquarePosition(sqName) {
+        const col = FILES.indexOf(sqName[0]);
+        const row = 8 - parseInt(sqName[1]);
+        if (myColor === 'white') {
+            return { col, row };
+        } else {
+            return { col: 7 - col, row: 7 - row };
+        }
+    }
+
+    return {
+        init,
+        render,
+        setLegalMovesFn(fn) { getLegalMovesFn = fn; },
+        onMove(fn) { moveCallback = fn; },
+        setInteractive(v) { interactive = v; },
+        setLastMove,
+        setCheck,
+        clearCheck,
+        hidePiece,
+        getSquarePosition
     };
 })();
