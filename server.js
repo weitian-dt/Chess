@@ -57,11 +57,11 @@ io.on('connection', (socket) => {
     const game = games.get(code);
 
     if (!game) {
-      callback({ success: false, error: 'Game not found! Check the code and try again.' });
+      callback({ success: false, error: '找不到游戏！请检查代码后重试。' });
       return;
     }
     if (game.players.black) {
-      callback({ success: false, error: 'Game is already full!' });
+      callback({ success: false, error: '游戏已满！' });
       return;
     }
 
@@ -94,7 +94,7 @@ io.on('connection', (socket) => {
 
     const turn = game.chess.turn() === 'w' ? 'white' : 'black';
     if (socket.color !== turn) {
-      callback({ success: false, error: 'Not your turn!' });
+      callback({ success: false, error: '还没轮到你！' });
       return;
     }
 
@@ -105,7 +105,7 @@ io.on('connection', (socket) => {
     });
 
     if (!move) {
-      callback({ success: false, error: 'Illegal move!' });
+      callback({ success: false, error: '非法走法！' });
       return;
     }
 

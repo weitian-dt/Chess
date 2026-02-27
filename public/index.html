@@ -1,135 +1,141 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>⚡ Wizard Chess — Harry Potter Edition</title>
-  <meta name="description" content="Play Wizard Chess online with your friends! A magical Harry Potter themed chess game.">
+  <title>⚡ 巫师棋 — 哈利波特魔法版</title>
+  <meta name="description" content="和朋友一起在线玩巫师棋！哈利波特主题的魔法国际象棋游戏。">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Lora:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=MedievalSharp&family=Lora:wght@400;600;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body>
-  <!-- Magical particles background -->
-  <canvas id="bg-particles"></canvas>
 
-  <!-- ===== LOBBY SCREEN ===== -->
+<body>
+  <canvas id="bg-particles"></canvas>
+  <canvas id="weapon-canvas"></canvas>
+
+  <!-- ===== 大厅画面 ===== -->
   <div id="lobby-screen" class="screen active">
     <div class="lobby-container">
       <div class="title-section">
         <div class="lightning">⚡</div>
-        <h1>Wizard Chess</h1>
-        <p class="subtitle">A Magical Game of Strategy</p>
+        <h1>巫师棋</h1>
+        <p class="subtitle">一场魔法策略对决</p>
       </div>
 
       <div class="lobby-buttons">
         <button id="btn-create" class="btn btn-gold">
           <span class="btn-icon">🏰</span>
-          <span>Create Game</span>
+          <span>创建游戏</span>
         </button>
         <button id="btn-join" class="btn btn-purple">
           <span class="btn-icon">🔮</span>
-          <span>Join Game</span>
+          <span>加入游戏</span>
         </button>
       </div>
 
       <div id="timer-select" class="timer-select" style="display:none;">
-        <h3>⏳ Choose Time Control</h3>
+        <h3>⏳ 选择时间</h3>
         <div class="timer-options">
-          <button class="timer-btn" data-time="180">3 min</button>
-          <button class="timer-btn" data-time="300">5 min</button>
-          <button class="timer-btn active" data-time="600">10 min</button>
-          <button class="timer-btn" data-time="900">15 min</button>
+          <button class="timer-btn" data-time="180">3 分钟</button>
+          <button class="timer-btn" data-time="300">5 分钟</button>
+          <button class="timer-btn active" data-time="600">10 分钟</button>
+          <button class="timer-btn" data-time="900">15 分钟</button>
         </div>
       </div>
 
-      <!-- Create Game Panel -->
+      <!-- 创建游戏面板 -->
       <div id="create-panel" class="panel" style="display:none;">
-        <h2>📜 Your Game Code</h2>
+        <h2>📜 你的游戏代码</h2>
         <div id="game-code" class="game-code"></div>
-        <p class="code-hint">Share this code with your friend!</p>
-        <button id="btn-copy-code" class="btn btn-small">📋 Copy Code</button>
+        <p class="code-hint">把这个代码分享给你的朋友！</p>
+        <button id="btn-copy-code" class="btn btn-small">📋 复制代码</button>
         <div class="waiting">
           <div class="spinner"></div>
-          <p>Waiting for opponent to join...</p>
+          <p>等待对手加入...</p>
         </div>
       </div>
 
-      <!-- Join Game Panel -->
+      <!-- 加入游戏面板 -->
       <div id="join-panel" class="panel" style="display:none;">
-        <h2>🔑 Enter Game Code</h2>
-        <input type="text" id="join-code-input" class="code-input" maxlength="6" placeholder="ABCDEF" autocomplete="off">
-        <button id="btn-submit-join" class="btn btn-gold">Enter the Arena ⚔️</button>
+        <h2>🔑 输入游戏代码</h2>
+        <input type="text" id="join-code-input" class="code-input" maxlength="6" placeholder="ABCDEF"
+          autocomplete="off">
+        <button id="btn-submit-join" class="btn btn-gold">进入竞技场 ⚔️</button>
         <p id="join-error" class="error-text" style="display:none;"></p>
       </div>
     </div>
   </div>
 
-  <!-- ===== GAME SCREEN ===== -->
+  <!-- ===== 游戏画面 ===== -->
   <div id="game-screen" class="screen">
     <div class="game-layout">
-      <!-- Left sidebar -->
+      <!-- 左边栏 -->
       <div class="sidebar sidebar-left">
         <div class="player-card opponent-card">
           <div class="player-avatar">🧙</div>
           <div class="player-info">
-            <div class="player-name" id="opponent-name">Opponent</div>
+            <div class="player-name" id="opponent-name">对手</div>
             <div class="player-timer" id="opponent-timer">10:00</div>
           </div>
         </div>
         <div class="captured-pieces" id="opponent-captured"></div>
 
         <div class="game-info-box">
-          <div id="game-status" class="game-status">White's Turn</div>
+          <div id="game-status" class="game-status">白方回合</div>
           <div id="game-code-display" class="game-code-small"></div>
         </div>
       </div>
 
-      <!-- Board -->
+      <!-- 3D 棋盘 -->
       <div class="board-wrapper">
         <canvas id="animation-canvas"></canvas>
-        <div id="chess-board" class="chess-board"></div>
+        <div class="board-3d-container">
+          <div id="chess-board" class="chess-board"></div>
+        </div>
         <div id="promotion-modal" class="promotion-modal" style="display:none;">
-          <h3>Choose Promotion</h3>
+          <h3>选择升变</h3>
           <div class="promotion-pieces" id="promotion-pieces"></div>
         </div>
       </div>
 
-      <!-- Right sidebar -->
+      <!-- 右边栏 -->
       <div class="sidebar sidebar-right">
         <div class="player-card my-card">
           <div class="player-avatar">🧙‍♂️</div>
           <div class="player-info">
-            <div class="player-name" id="my-name">You</div>
+            <div class="player-name" id="my-name">你</div>
             <div class="player-timer" id="my-timer">10:00</div>
           </div>
         </div>
         <div class="captured-pieces" id="my-captured"></div>
 
         <div class="move-history-box">
-          <h3>📜 Spell Log</h3>
+          <h3>📜 魔法记录</h3>
           <div id="move-history" class="move-history"></div>
         </div>
 
         <div class="action-buttons">
-          <button id="btn-takeback" class="btn btn-small btn-action" title="Request Takeback">
-            ↩️ Take Back
+          <button id="btn-takeback" class="btn btn-small btn-action" title="请求悔棋">
+            ↩️ 悔棋
           </button>
-          <button id="btn-draw" class="btn btn-small btn-action" title="Offer Draw">
-            🤝 Draw
+          <button id="btn-draw" class="btn btn-small btn-action" title="提议和棋">
+            🤝 和棋
           </button>
-          <button id="btn-resign" class="btn btn-small btn-action btn-danger" title="Resign">
-            🏳️ Resign
+          <button id="btn-resign" class="btn btn-small btn-action btn-danger" title="认输">
+            🏳️ 认输
           </button>
-          <button id="btn-sound" class="btn btn-small btn-action" title="Toggle Sound">
-            🔊 Sound
+          <button id="btn-sound" class="btn btn-small btn-action" title="开关声音">
+            🔊 声音
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ===== MODALS ===== -->
+  <!-- ===== 弹窗 ===== -->
   <div id="modal-overlay" class="modal-overlay" style="display:none;">
     <div id="modal-content" class="modal-content">
       <div id="modal-icon" class="modal-icon"></div>
@@ -148,4 +154,5 @@
   <script src="/js/timer.js"></script>
   <script src="/js/game.js"></script>
 </body>
+
 </html>

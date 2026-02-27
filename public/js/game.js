@@ -1,41 +1,22 @@
 // =============================================
-// GAME.JS — Main Game Controller
+// GAME.JS — 主游戏控制器 (Chinese UI)
 // =============================================
 
 const Game = (() => {
-    // Client-side chess.js for legal move calculation (display only)
-    // We use a lightweight approach: parse FEN to determine legal moves
-    // The server is the authority, but we need local move gen for UI
-
     let myColor = 'white';
     let gameCode = '';
     let gameStarted = false;
     let gameOver = false;
     let currentFen = '';
-    let moveList = []; // [{number, white, black}]
+    let moveList = [];
     let selectedTimer = 600;
 
-    // Minimal chess move generation for UI (legal move highlighting)
-    // We'll use a stripped-down approach
-    let localChess = null;
-
-    // Load chess.js from CDN for client-side move generation
-    function loadChessJS() {
-        return new Promise((resolve) => {
-            // Inline minimal chess logic for legal move generation
-            // We'll create our own simple validator
-            resolve();
-        });
-    }
-
-    // Simple legal move calculator using piece rules
-    // This is for UI display only — server validates all moves
+    // ===== Move Generation (client-side for UI only) =====
     const MoveGen = (() => {
         let board = [];
         let turn = 'w';
         let castling = 'KQkq';
         let enPassant = '-';
-
         const FILES = 'abcdefgh';
 
         function parseFen(fen) {
@@ -60,15 +41,11 @@ const Game = (() => {
         }
 
         function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
-
         function toSq(r, c) { return FILES[c] + (8 - r); }
         function fromSq(sq) { return { r: 8 - parseInt(sq[1]), c: FILES.indexOf(sq[0]) }; }
-
         function getPiece(r, c) { return inBounds(r, c) ? board[r][c] : null; }
 
-        // Check if the king of given color is in check after hypothetical move
         function isKingInCheck(color, boardState) {
-            // Find king
             let kr = -1, kc = -1;
             for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
@@ -77,10 +54,7 @@ const Game = (() => {
                 }
             }
             if (kr === -1) return true;
-
             const opp = color === 'w' ? 'b' : 'w';
-
-            // Check all opponent pieces
             for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
                     const p = boardState[r][c];
@@ -94,7 +68,6 @@ const Game = (() => {
         function canAttack(piece, fr, fc, tr, tc, boardState) {
             const dr = tr - fr, dc = tc - fc;
             const adr = Math.abs(dr), adc = Math.abs(dc);
-
             switch (piece.type) {
                 case 'p': {
                     const dir = piece.color === 'w' ? -1 : 1;
@@ -128,17 +101,13 @@ const Game = (() => {
             return true;
         }
 
-        // Try a move and check if king is safe
         function isLegalMove(fr, fc, tr, tc) {
             const newBoard = board.map(row => row.map(p => p ? { ...p } : null));
             newBoard[tr][tc] = newBoard[fr][fc];
             newBoard[fr][fc] = null;
-
-            // En passant capture
             if (newBoard[tr][tc].type === 'p' && tc !== fc && !board[tr][tc]) {
                 newBoard[fr][tc] = null;
             }
-
             return !isKingInCheck(turn, newBoard);
         }
 
@@ -149,25 +118,13 @@ const Game = (() => {
             if (!piece || piece.color !== turn) return [];
 
             const moves = [];
-
             function addMove(tr, tc, flags = {}) {
                 if (!inBounds(tr, tc)) return;
                 const target = getPiece(tr, tc);
                 if (target && target.color === piece.color) return;
                 if (!isLegalMove(sr, sc, tr, tc)) return;
-
-                const move = {
-                    from: square,
-                    to: toSq(tr, tc),
-                    captured: target ? true : false,
-                    ...flags
-                };
-
-                // Check promotion
-                if (piece.type === 'p' && (tr === 0 || tr === 7)) {
-                    move.promotion = 'q';
-                }
-
+                const move = { from: square, to: toSq(tr, tc), captured: target ? true : false, ...flags };
+                if (piece.type === 'p' && (tr === 0 || tr === 7)) move.promotion = 'q';
                 moves.push(move);
             }
 
@@ -175,47 +132,32 @@ const Game = (() => {
                 case 'p': {
                     const dir = piece.color === 'w' ? -1 : 1;
                     const startRow = piece.color === 'w' ? 6 : 1;
-                    // Forward
                     if (!getPiece(sr + dir, sc)) {
                         addMove(sr + dir, sc);
-                        if (sr === startRow && !getPiece(sr + 2 * dir, sc)) {
-                            addMove(sr + 2 * dir, sc);
-                        }
+                        if (sr === startRow && !getPiece(sr + 2 * dir, sc)) addMove(sr + 2 * dir, sc);
                     }
-                    // Captures
                     for (const dc of [-1, 1]) {
                         const tc = sc + dc;
                         if (!inBounds(sr + dir, tc)) continue;
                         const target = getPiece(sr + dir, tc);
-                        if (target && target.color !== piece.color) {
-                            addMove(sr + dir, tc);
-                        }
-                        // En passant
+                        if (target && target.color !== piece.color) addMove(sr + dir, tc);
                         if (enPassant !== '-' && toSq(sr + dir, tc) === enPassant) {
-                            // Verify en passant is legal
                             const newBoard = board.map(row => row.map(p => p ? { ...p } : null));
                             newBoard[sr + dir][tc] = newBoard[sr][sc];
                             newBoard[sr][sc] = null;
-                            newBoard[sr][tc] = null; // capture the pawn
+                            newBoard[sr][tc] = null;
                             if (!isKingInCheck(turn, newBoard)) {
-                                moves.push({
-                                    from: square,
-                                    to: enPassant,
-                                    captured: true,
-                                    enPassant: true
-                                });
+                                moves.push({ from: square, to: enPassant, captured: true, enPassant: true });
                             }
                         }
                     }
                     break;
                 }
-
                 case 'n': {
                     const jumps = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
                     for (const [dr, dc] of jumps) addMove(sr + dr, sc + dc);
                     break;
                 }
-
                 case 'b': {
                     for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
                         for (let i = 1; i < 8; i++) {
@@ -227,7 +169,6 @@ const Game = (() => {
                     }
                     break;
                 }
-
                 case 'r': {
                     for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
                         for (let i = 1; i < 8; i++) {
@@ -239,7 +180,6 @@ const Game = (() => {
                     }
                     break;
                 }
-
                 case 'q': {
                     for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
                         for (let i = 1; i < 8; i++) {
@@ -251,7 +191,6 @@ const Game = (() => {
                     }
                     break;
                 }
-
                 case 'k': {
                     for (let dr = -1; dr <= 1; dr++) {
                         for (let dc = -1; dc <= 1; dc++) {
@@ -259,7 +198,6 @@ const Game = (() => {
                             addMove(sr + dr, sc + dc);
                         }
                     }
-                    // Castling
                     if (piece.color === 'w' && sr === 7 && sc === 4) {
                         if (castling.includes('K') && !getPiece(7, 5) && !getPiece(7, 6)) {
                             if (!isKingInCheck('w', board) && isLegalMove(7, 4, 7, 5) && isLegalMove(7, 4, 7, 6)) {
@@ -287,7 +225,6 @@ const Game = (() => {
                     break;
                 }
             }
-
             return moves;
         }
 
@@ -314,17 +251,14 @@ const Game = (() => {
     const btnDraw = document.getElementById('btn-draw');
     const btnResign = document.getElementById('btn-resign');
     const btnSound = document.getElementById('btn-sound');
-
     const myCapturedEl = document.getElementById('my-captured');
     const oppCapturedEl = document.getElementById('opponent-captured');
-
     const modalOverlay = document.getElementById('modal-overlay');
     const modalIcon = document.getElementById('modal-icon');
     const modalTitle = document.getElementById('modal-title');
     const modalText = document.getElementById('modal-text');
     const modalButtons = document.getElementById('modal-buttons');
 
-    // Track captured pieces
     let capturedByMe = [];
     let capturedByOpp = [];
 
@@ -337,7 +271,7 @@ const Game = (() => {
         canvas.height = window.innerHeight;
 
         const particles = [];
-        for (let i = 0; i < 50; i++) {
+        for (let i = 0; i < 60; i++) {
             particles.push({
                 x: Math.random() * canvas.width,
                 y: Math.random() * canvas.height,
@@ -358,7 +292,6 @@ const Game = (() => {
                 if (p.x > canvas.width) p.x = 0;
                 if (p.y < 0) p.y = canvas.height;
                 if (p.y > canvas.height) p.y = 0;
-
                 ctx.beginPath();
                 ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
                 ctx.fillStyle = `hsla(${p.hue}, 100%, 70%, ${p.opacity})`;
@@ -382,7 +315,6 @@ const Game = (() => {
         modalTitle.textContent = title;
         modalText.textContent = text;
         modalButtons.innerHTML = '';
-
         for (const btn of buttons) {
             const el = document.createElement('button');
             el.className = `btn ${btn.class || 'btn-gold'}`;
@@ -393,15 +325,9 @@ const Game = (() => {
             });
             modalButtons.appendChild(el);
         }
-
         modalOverlay.style.display = 'flex';
     }
 
-    function hideModal() {
-        modalOverlay.style.display = 'none';
-    }
-
-    // ===== Screen Management =====
     function showLobby() {
         lobbyScreen.classList.add('active');
         gameScreen.classList.remove('active');
@@ -418,9 +344,7 @@ const Game = (() => {
         if (color === 'w') {
             moveList.push({ number: moveList.length + 1, white: moveNotation, black: '' });
         } else {
-            if (moveList.length > 0) {
-                moveList[moveList.length - 1].black = moveNotation;
-            }
+            if (moveList.length > 0) moveList[moveList.length - 1].black = moveNotation;
         }
         renderMoveHistory();
     }
@@ -450,7 +374,7 @@ const Game = (() => {
         ).join('');
     }
 
-    // ===== Piece Character Lookup =====
+    // ===== Piece Lookup =====
     function getPieceAt(fen, square) {
         MoveGen.parseFen(fen);
         const { r, c } = MoveGen.fromSq(square);
@@ -459,28 +383,32 @@ const Game = (() => {
         return Pieces.getUnicode(piece.color, piece.type);
     }
 
+    function getPieceTypeAt(fen, square) {
+        MoveGen.parseFen(fen);
+        const { r, c } = MoveGen.fromSq(square);
+        const piece = MoveGen.getPiece(r, c);
+        return piece ? piece.type : 'p';
+    }
+
     // ===== Move Animation =====
     async function animateMove(move, fen, prevFen) {
         const pieceChar = getPieceAt(prevFen || currentFen, move.from);
+        const attackerType = getPieceTypeAt(prevFen || currentFen, move.from);
         const fromPos = Board.getSquarePosition(move.from);
         const toPos = Board.getSquarePosition(move.to);
 
-        // Hide the piece at origin during animation
         Board.hidePiece(move.from);
 
-        // If capture, play capture animation
         if (move.captured) {
-            // Hide target piece
             Board.hidePiece(move.to);
             SoundManager.capture();
-            Animations.animateCapture(toPos.col, toPos.row);
-            await Animations.animateMove(fromPos.col, fromPos.row, toPos.col, toPos.row, pieceChar, 400);
+            // Weapon attack animation with attacker piece type
+            Animations.animateCapture(toPos.col, toPos.row, attackerType);
+            await Animations.animateMove(fromPos.col, fromPos.row, toPos.col, toPos.row, pieceChar, 450);
         } else if (move.flags && move.flags.includes('k')) {
-            // Kingside castle
             SoundManager.castle();
             await Animations.animateMove(fromPos.col, fromPos.row, toPos.col, toPos.row, pieceChar, 400);
         } else if (move.flags && move.flags.includes('q')) {
-            // Queenside castle
             SoundManager.castle();
             await Animations.animateMove(fromPos.col, fromPos.row, toPos.col, toPos.row, pieceChar, 400);
         } else {
@@ -488,12 +416,8 @@ const Game = (() => {
             await Animations.animateMove(fromPos.col, fromPos.row, toPos.col, toPos.row, pieceChar, 350);
         }
 
-        // Promotion
-        if (move.promotion) {
-            Animations.animatePromotion(toPos.col, toPos.row);
-        }
+        if (move.promotion) Animations.animatePromotion(toPos.col, toPos.row);
 
-        // Now render the final state
         Board.render(fen);
         Board.setLastMove(move);
     }
@@ -503,29 +427,24 @@ const Game = (() => {
         const turnColor = fen.split(' ')[1];
         const isMyTurn = (turnColor === 'w' && myColor === 'white') ||
             (turnColor === 'b' && myColor === 'black');
-
-        const turnName = turnColor === 'w' ? "White's" : "Black's";
-        gameStatus.textContent = isMyTurn ? '✨ Your Turn!' : `${turnName} Turn`;
+        const turnName = turnColor === 'w' ? '白方' : '黑方';
+        gameStatus.textContent = isMyTurn ? '✨ 轮到你了！' : `${turnName}回合`;
         Board.setInteractive(isMyTurn && !gameOver);
     }
 
-    // Check detection
     function detectCheck(fen) {
         MoveGen.parseFen(fen);
         const turn = fen.split(' ')[1];
-        // Find king of current turn
         for (let r = 0; r < 8; r++) {
             for (let c = 0; c < 8; c++) {
                 const p = MoveGen.getPiece(r, c);
                 if (p && p.type === 'k' && p.color === turn) {
-                    const board = [];
+                    const boardArr = [];
                     for (let br = 0; br < 8; br++) {
-                        board[br] = [];
-                        for (let bc = 0; bc < 8; bc++) {
-                            board[br][bc] = MoveGen.getPiece(br, bc);
-                        }
+                        boardArr[br] = [];
+                        for (let bc = 0; bc < 8; bc++) boardArr[br][bc] = MoveGen.getPiece(br, bc);
                     }
-                    if (MoveGen.isKingInCheck(turn, board)) {
+                    if (MoveGen.isKingInCheck(turn, boardArr)) {
                         const FILES = 'abcdefgh';
                         Board.setCheck(FILES[c] + (8 - r));
                         SoundManager.check();
@@ -546,13 +465,12 @@ const Game = (() => {
         initBackgroundParticles();
         Network.init();
 
-        // --- Lobby Events ---
+        // --- 大厅事件 ---
         btnCreate.addEventListener('click', () => {
             btnCreate.style.display = 'none';
             btnJoin.style.display = 'none';
             timerSelect.style.display = 'block';
             createPanel.style.display = 'block';
-
             Network.createGame({ timer: selectedTimer }, (result) => {
                 if (result.success) {
                     gameCode = result.code;
@@ -569,7 +487,6 @@ const Game = (() => {
             joinCodeInput.focus();
         });
 
-        // Timer selection
         document.querySelectorAll('.timer-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.timer-btn').forEach(b => b.classList.remove('active'));
@@ -580,19 +497,18 @@ const Game = (() => {
 
         btnCopyCode.addEventListener('click', () => {
             navigator.clipboard.writeText(gameCode).then(() => {
-                btnCopyCode.textContent = '✅ Copied!';
-                setTimeout(() => btnCopyCode.textContent = '📋 Copy Code', 2000);
+                btnCopyCode.textContent = '✅ 已复制！';
+                setTimeout(() => btnCopyCode.textContent = '📋 复制代码', 2000);
             });
         });
 
         btnSubmitJoin.addEventListener('click', () => {
             const code = joinCodeInput.value.trim();
             if (code.length !== 6) {
-                joinError.textContent = 'Please enter a 6-character code.';
+                joinError.textContent = '请输入6位游戏代码。';
                 joinError.style.display = 'block';
                 return;
             }
-
             Network.joinGame(code, (result) => {
                 if (result.success) {
                     gameCode = result.code;
@@ -608,41 +524,38 @@ const Game = (() => {
             if (e.key === 'Enter') btnSubmitJoin.click();
         });
 
-        // --- Game Action Buttons ---
+        // --- 游戏操作按钮 ---
         btnTakeback.addEventListener('click', () => {
             if (gameOver) return;
             Network.requestTakeback();
-            gameStatus.textContent = '↩️ Takeback requested...';
+            gameStatus.textContent = '↩️ 已请求悔棋...';
         });
 
         btnDraw.addEventListener('click', () => {
             if (gameOver) return;
             Network.offerDraw();
-            gameStatus.textContent = '🤝 Draw offered...';
+            gameStatus.textContent = '🤝 已提议和棋...';
         });
 
         btnResign.addEventListener('click', () => {
             if (gameOver) return;
-            showModal('🏳️', 'Resign?', 'Are you sure you want to surrender?', [
-                { text: 'Yes, Resign', class: 'btn-danger btn-small', onClick: () => Network.resign() },
-                { text: 'Cancel', class: 'btn-purple btn-small', onClick: () => { } }
+            showModal('🏳️', '确认认输？', '你确定要放弃这场比赛吗？', [
+                { text: '是，认输', class: 'btn-danger btn-small', onClick: () => Network.resign() },
+                { text: '取消', class: 'btn-purple btn-small', onClick: () => { } }
             ]);
         });
 
         btnSound.addEventListener('click', () => {
             const on = SoundManager.toggle();
-            btnSound.textContent = on ? '🔊 Sound' : '🔇 Muted';
+            btnSound.textContent = on ? '🔊 声音' : '🔇 静音';
         });
 
-        // --- Network Events ---
-        Network.on('onOpponentJoined', () => {
-            // Game will start momentarily
-        });
+        // --- 网络事件 ---
+        Network.on('onOpponentJoined', () => { });
 
         Network.on('onGameStart', (data) => {
             gameStarted = true;
             currentFen = data.fen;
-
             Board.init(myColor);
             Board.setLegalMovesFn((sq) => MoveGen.generateMoves(sq));
             Board.render(currentFen);
@@ -652,17 +565,12 @@ const Game = (() => {
                 Network.sendMove(moveData, async (result) => {
                     if (result.success) {
                         const move = result.move;
-                        // Track captured pieces
                         if (move.captured) {
                             const capturedColor = myColor === 'white' ? 'b' : 'w';
                             capturedByMe.push({ color: capturedColor, type: move.captured === true ? 'p' : move.captured });
                             updateCapturedDisplay();
                         }
-
-                        // Add to move history
                         addMoveToHistory(move.san, myColor === 'white' ? 'w' : 'b');
-
-                        // Animate
                         currentFen = move.after;
                         await animateMove(move, move.after, prevFen);
                         updateStatus(move.after);
@@ -673,13 +581,11 @@ const Game = (() => {
 
             Timer.init(myColor);
             Timer.setInitial(data.timers);
-
-            gameCodeDisplay.textContent = `Game: ${gameCode}`;
+            gameCodeDisplay.textContent = `房间: ${gameCode}`;
             document.getElementById('my-name').textContent =
-                myColor === 'white' ? '⚪ You (White)' : '⚫ You (Black)';
+                myColor === 'white' ? '⚪ 你 (白方)' : '⚫ 你 (黑方)';
             document.getElementById('opponent-name').textContent =
-                myColor === 'white' ? '⚫ Opponent (Black)' : '⚪ Opponent (White)';
-
+                myColor === 'white' ? '⚫ 对手 (黑方)' : '⚪ 对手 (白方)';
             updateStatus(currentFen);
             showGame();
         });
@@ -687,19 +593,13 @@ const Game = (() => {
         Network.on('onOpponentMove', async (data) => {
             const prevFen = currentFen;
             const move = data.move;
-
-            // Track captured pieces
             if (move.captured) {
                 const capturedColor = myColor === 'white' ? 'w' : 'b';
                 capturedByOpp.push({ color: capturedColor, type: typeof move.captured === 'string' ? move.captured : 'p' });
                 updateCapturedDisplay();
             }
-
-            // Add to move history
             const oppTurnChar = myColor === 'white' ? 'b' : 'w';
             addMoveToHistory(move.san, oppTurnChar);
-
-            // Animate
             currentFen = data.fen;
             await animateMove(move, data.fen, prevFen);
             updateStatus(data.fen);
@@ -713,53 +613,51 @@ const Game = (() => {
         Network.on('onGameOver', (data) => {
             gameOver = true;
             Board.setInteractive(false);
-
             const isWinner = data.winner === myColor;
             const isDraw = !data.winner;
 
             let icon, title, text;
             if (isDraw) {
                 icon = '🤝';
-                title = 'Draw!';
-                text = data.result === 'stalemate' ? 'The game ended in stalemate!' : 'The game is a draw!';
+                title = '和棋！';
+                text = data.result === 'stalemate' ? '比赛以僵局结束！' : '双方同意和棋！';
                 SoundManager.defeat();
             } else if (isWinner) {
                 icon = '🏆';
-                title = 'Victory!';
+                title = '胜利！';
                 const reasons = {
-                    checkmate: 'Checkmate! You have won the battle!',
-                    timeout: 'Your opponent ran out of time!',
-                    resignation: 'Your opponent has surrendered!',
-                    disconnection: 'Your opponent fled the arena!'
+                    checkmate: '将杀！你赢得了这场魔法对决！',
+                    timeout: '对手的时间耗尽了！',
+                    resignation: '对手已经投降了！',
+                    disconnection: '对手逃离了竞技场！'
                 };
-                text = reasons[data.result] || 'You win!';
+                text = reasons[data.result] || '你赢了！';
                 SoundManager.victory();
                 Animations.animateVictory();
             } else {
                 icon = '💀';
-                title = 'Defeat';
+                title = '战败';
                 const reasons = {
-                    checkmate: 'Checkmate! You have been defeated.',
-                    timeout: 'You ran out of time!',
-                    resignation: 'You have surrendered.',
-                    disconnection: 'You were disconnected.'
+                    checkmate: '将杀！你被击败了。',
+                    timeout: '你的时间耗尽了！',
+                    resignation: '你已经投降了。',
+                    disconnection: '你已断开连接。'
                 };
-                text = reasons[data.result] || 'You lose.';
+                text = reasons[data.result] || '你输了。';
                 SoundManager.defeat();
             }
 
             gameStatus.textContent = title;
-
             showModal(icon, title, text, [
-                { text: 'New Game', class: 'btn-gold btn-small', onClick: () => window.location.reload() }
+                { text: '再来一局', class: 'btn-gold btn-small', onClick: () => window.location.reload() }
             ]);
         });
 
-        Network.on('onTakebackRequested', (data) => {
+        Network.on('onTakebackRequested', () => {
             SoundManager.notify();
-            showModal('↩️', 'Takeback Request', `Your opponent wants to take back their last move. Allow it?`, [
-                { text: '✅ Allow', class: 'btn-gold btn-small', onClick: () => Network.respondTakeback(true) },
-                { text: '❌ Deny', class: 'btn-purple btn-small', onClick: () => Network.respondTakeback(false) }
+            showModal('↩️', '悔棋请求', '对手想要悔回上一步棋。你同意吗？', [
+                { text: '✅ 同意', class: 'btn-gold btn-small', onClick: () => Network.respondTakeback(true) },
+                { text: '❌ 拒绝', class: 'btn-purple btn-small', onClick: () => Network.respondTakeback(false) }
             ]);
         });
 
@@ -771,46 +669,38 @@ const Game = (() => {
             Timer.update(data.timers, data.turn);
             updateStatus(currentFen);
             detectCheck(currentFen);
-
-            // Remove last move from history
             if (moveList.length > 0) {
                 const last = moveList[moveList.length - 1];
-                if (last.black) {
-                    last.black = '';
-                } else {
-                    moveList.pop();
-                }
+                if (last.black) { last.black = ''; } else { moveList.pop(); }
                 renderMoveHistory();
             }
-
-            gameStatus.textContent = '↩️ Move taken back!';
+            gameStatus.textContent = '↩️ 已悔棋！';
             setTimeout(() => updateStatus(currentFen), 2000);
         });
 
         Network.on('onTakebackDenied', () => {
-            gameStatus.textContent = '❌ Takeback denied';
+            gameStatus.textContent = '❌ 悔棋被拒绝';
             setTimeout(() => updateStatus(currentFen), 2000);
         });
 
         Network.on('onDrawOffered', () => {
             SoundManager.notify();
-            showModal('🤝', 'Draw Offer', 'Your opponent offers a draw. Accept?', [
-                { text: '✅ Accept', class: 'btn-gold btn-small', onClick: () => Network.respondDraw(true) },
-                { text: '❌ Decline', class: 'btn-purple btn-small', onClick: () => Network.respondDraw(false) }
+            showModal('🤝', '和棋提议', '对手提议和棋。你接受吗？', [
+                { text: '✅ 接受', class: 'btn-gold btn-small', onClick: () => Network.respondDraw(true) },
+                { text: '❌ 拒绝', class: 'btn-purple btn-small', onClick: () => Network.respondDraw(false) }
             ]);
         });
 
         Network.on('onDrawDeclined', () => {
-            gameStatus.textContent = '❌ Draw declined';
+            gameStatus.textContent = '❌ 和棋被拒绝';
             setTimeout(() => updateStatus(currentFen), 2000);
         });
 
         Network.on('onOpponentDisconnected', () => {
-            gameStatus.textContent = '⚠️ Opponent disconnected...';
+            gameStatus.textContent = '⚠️ 对手已断开连接...';
         });
     }
 
-    // Auto-init when DOM is ready
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
